@@ -87,11 +87,10 @@ const subjects = [
   { name: "科學", note: "探索、觀察與實驗", icon: Microscope, colour: "green" },
 ];
 
-const enabledMathsUnits = new Set(["5N1", "5N2", "5N3", "5N4", "5N5", "5A1", "5A2", "5M1", "5M2", "5S1", "5S2", "5D1"]);
 
 type Profile = { id: string; display_name: string | null; role: string; grade: string | null; login_allowed: boolean; approved_at?: string | null };
 type MathsUnit = { id: number; domain_id: number; code: string; title_zh: string; title_en: string | null; difficulty: number; curriculum_domains: { title_zh: string; code: string } | null };
-type PracticeQuestion = { id: number; question_text: string; options: { id: string; text: string }[] };
+type PracticeQuestion = { id: number; question_text: string; workbook_diagram?: string | null; options: { id: string; text: string }[] };
 type WritingPrompt = { prompt_id: number; genre: string; title: string; instruction: string; min_chars: number; max_chars: number; guidance: string[] };
 type WritingResult = { success: boolean; submission_id: number; score: number; char_count: number; rubric: Record<string, number>; feedback: string };
 type AnswerFeedback = { is_correct: boolean; correct_answer: string; explanation: string | null; completed: boolean; score: number | null; answered_count: number; correct_count: number; total_questions: number };
@@ -1311,7 +1310,6 @@ export default function Home() {
   }
 
   async function startUnit(unit: MathsUnit, subject: "maths" | "chinese" | "english" | "humanities" | "science" = activeSubject, returnView: AppView = subject) {
-    if (subject === "maths" && !enabledMathsUnits.has(unit.code)) return;
     setPracticeReturnView(returnView);
     if (subject === "chinese" && unit.code.startsWith("5CW")) { await startWritingTask(unit); return; }
     setActiveSubject(subject);
@@ -1328,7 +1326,7 @@ export default function Home() {
     setAttemptId(startResult.attempt_id);
     const { data: links, error: linkError } = await supabase.from("attempt_questions").select("question_id, position").eq("attempt_id", startResult.attempt_id).order("position");
     if (linkError || !links?.length) { setPracticeMessage("未能載入練習題目。"); setPracticeLoading(false); return; }
-    const { data: questions, error: questionError } = await supabase.from("questions").select("id, question_text, options").in("id", links.map((link) => link.question_id));
+    const { data: questions, error: questionError } = await supabase.from("questions").select(subject === "maths" ? "id, question_text, options, workbook_diagram" : "id, question_text, options").in("id", links.map((link) => link.question_id));
     if (questionError || !questions?.length) setPracticeMessage("未能讀取題目內容。");
     else {
       const questionMap = new Map(questions.map((item) => [item.id, localiseQuestion(item as PracticeQuestion)]));
@@ -1846,7 +1844,7 @@ export default function Home() {
         <div className="writing-guidance"><strong>寫作提示</strong><div>{writingPrompt.guidance.map((item) => <span key={item}>{item}</span>)}</div></div>
         {!writingResult ? <><textarea className="writing-editor" value={writingContent} onChange={(event) => setWritingContent(event.target.value)} placeholder="在這裏輸入作文……&#10;&#10;建議按內容分段，完成後再檢查錯別字和標點。" rows={18} disabled={practiceLoading} /><div className="writing-actions"><span>{writingCharCount < 50 ? `最少還需 ${50 - writingCharCount} 字才可提交` : "可以提交；系統會儲存全文並按四項準則評改。"}</span><button className="submit-answer" disabled={writingCharCount < 50 || practiceLoading} onClick={submitWritingTask}>{practiceLoading ? "正在儲存及評改…" : "提交作文"}</button></div></> : <div className="writing-result"><div className="writing-score"><span>自動評改</span><strong>{writingResult.score}<small>／100</small></strong><p>{writingResult.char_count} 字 · 作文已儲存</p></div><div className="writing-rubric">{Object.entries(writingResult.rubric).map(([name, score]) => <div key={name}><span>{name}</span><strong>{score}</strong></div>)}</div><div className="writing-feedback"><Lightbulb size={20} /><div><strong>改善建議</strong><p>{writingResult.feedback}</p><small>這是按篇幅、段落、標點和題目重點作出的初步評估；老師評語及分數會以人工評閱為準。</small></div></div><button className="retry-button" onClick={() => startWritingTask(activeUnit!)}><RotateCcw size={18} />抽選另一題</button></div>}
       </section>}
-      {!isReadingUnit && !isWritingUnit && currentQuestion && <section className="question-card"><div className="practice-progress"><span style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} /></div><div className="question-meta"><span>第 {currentIndex + 1} 題／共 {questions.length} 題{activeSubject === "english" && <> · {englishQuestionIdLabel(currentQuestion.id)}</>}{activeSubject === "humanities" && <> · 題目 ID {p5HumanitiesQuestionReference(activeUnit?.code, currentQuestion.id)}</>}{scienceWorkbookReference(activeUnit?.code, currentQuestion.id) && <> · 題目 ID {scienceWorkbookReference(activeUnit?.code, currentQuestion.id)}</>}</span><span>四選一</span></div><h2>{renderMarkedText(stripQuestionMetadata(scienceQuestionPrompt(currentQuestion.question_text, activeUnit?.code || "")))}</h2><ScienceRecordCard text={currentQuestion.question_text} unitCode={activeUnit?.code || ""} /><QuestionTopicCard text={currentQuestion.question_text} /><P5QuestionBarChart text={currentQuestion.question_text} unitCode={activeUnit?.code || ""} /><div className="option-list">{displayedOptions.map((option) => <label className={`option ${selectedAnswer === option.id ? "selected" : ""} ${feedback ? "locked" : ""}`} key={option.id}><input type="radio" name="answer" value={option.id} checked={selectedAnswer === option.id} disabled={!!feedback} onChange={() => setSelectedAnswer(option.id)} /><strong>{option.label}</strong><span>{renderMarkedText(option.text)}</span></label>)}</div>
+      {!isReadingUnit && !isWritingUnit && currentQuestion && <section className="question-card"><div className="practice-progress"><span style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} /></div><div className="question-meta"><span>第 {currentIndex + 1} 題／共 {questions.length} 題{activeSubject === "english" && <> · {englishQuestionIdLabel(currentQuestion.id)}</>}{activeSubject === "humanities" && <> · 題目 ID {p5HumanitiesQuestionReference(activeUnit?.code, currentQuestion.id)}</>}{scienceWorkbookReference(activeUnit?.code, currentQuestion.id) && <> · 題目 ID {scienceWorkbookReference(activeUnit?.code, currentQuestion.id)}</>}</span><span>四選一</span></div><h2>{renderMarkedText(stripQuestionMetadata(scienceQuestionPrompt(currentQuestion.question_text, activeUnit?.code || "")))}</h2><ScienceRecordCard text={currentQuestion.question_text} unitCode={activeUnit?.code || ""} /><QuestionTopicCard text={currentQuestion.question_text} />{currentQuestion.workbook_diagram?.startsWith("data:image/png;base64,") ? <img src={currentQuestion.workbook_diagram} alt="題圖" style={{ display: "block", maxWidth: "100%", height: "auto", margin: "12px auto" }} /> : <P5QuestionBarChart text={currentQuestion.question_text} unitCode={activeUnit?.code || ""} />}<div className="option-list">{displayedOptions.map((option) => <label className={`option ${selectedAnswer === option.id ? "selected" : ""} ${feedback ? "locked" : ""}`} key={option.id}><input type="radio" name="answer" value={option.id} checked={selectedAnswer === option.id} disabled={!!feedback} onChange={() => setSelectedAnswer(option.id)} /><strong>{option.label}</strong><span>{renderMarkedText(option.text)}</span></label>)}</div>
         {!feedback && <button className="submit-answer" disabled={!selectedAnswer || practiceLoading} onClick={submitAnswer}>{practiceLoading ? "批改中…" : "提交答案"}</button>}
         {feedback && <div className={`feedback ${feedback.is_correct ? "correct" : "incorrect"}`}><h3>{feedback.is_correct ? "答對了！" : "答案不正確"}</h3><p>正確答案：{displayedOptions.find((option) => option.id === feedback.correct_answer)?.label} · {renderMarkedText(displayedOptions.find((option) => option.id === feedback.correct_answer)?.text || "")}</p>{feedback.explanation && <p>{renderMarkedText(feedback.explanation)}</p>}<button className="next-question" onClick={nextQuestion}>{feedback.completed ? "查看成績" : "下一題"}</button></div>}
       </section>}
@@ -1858,9 +1856,9 @@ export default function Home() {
     <section className="dashboard-wrap units-wrap">
       <button className="back-button" onClick={showAllSubjects}><ArrowLeft size={18} />查看全部科目</button>
       <div className="units-heading"><div className="subject-icon purple"><Brain size={25} /></div><div><p className="eyebrow">P5 數學</p><h1>選擇學習單位</h1><p>按自己的步伐逐步練習，完成後會即時批改。</p></div></div>
-      {unitsLoading && <div className="unit-status">正在載入12個數學單位…</div>}
+      {unitsLoading && <div className="unit-status">正在載入數學單位…</div>}
       {unitsMessage && <div className="unit-status error-message">{unitsMessage}</div>}
-      {!unitsLoading && !unitsMessage && <div className="unit-grid">{mathsUnits.map((unit) => <button className={`unit-card ${enabledMathsUnits.has(unit.code) ? "enabled" : "disabled"}`} key={unit.id} type="button" disabled={!enabledMathsUnits.has(unit.code)} onClick={() => startUnit(unit, "maths")}><span className="unit-code">{unit.code}</span><h2>{unit.title_zh}</h2><p>{unit.title_en}</p><div><span>{unit.curriculum_domains?.title_zh || "數學"}</span><span>{enabledMathsUnits.has(unit.code) ? "開始練習" : `難度 ${unit.difficulty}/5`}</span></div></button>)}</div>}
+      {!unitsLoading && !unitsMessage && <div className="unit-grid">{mathsUnits.map((unit) => <button className="unit-card enabled" key={unit.id} type="button" onClick={() => startUnit(unit, "maths")}><span className="unit-code">{unit.code}</span><h2>{unit.title_zh}</h2><p>{unit.title_en}</p><div><span>{unit.curriculum_domains?.title_zh || "數學"}</span><span>開始練習</span></div></button>)}</div>}
       {!unitsLoading && !unitsMessage && mathsUnits.length === 0 && <div className="unit-status">目前尚未建立數學單位。</div>}
     </section>
     <button className="feedback-fab" onClick={openFeedback}><MessageSquareText size={19} />回報問題</button>
