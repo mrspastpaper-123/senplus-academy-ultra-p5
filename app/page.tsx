@@ -1326,7 +1326,10 @@ export default function Home() {
     setAttemptId(startResult.attempt_id);
     const { data: links, error: linkError } = await supabase.from("attempt_questions").select("question_id, position").eq("attempt_id", startResult.attempt_id).order("position");
     if (linkError || !links?.length) { setPracticeMessage("未能載入練習題目。"); setPracticeLoading(false); return; }
-    const { data: questions, error: questionError } = await supabase.from("questions").select(subject === "maths" ? "id, question_text, options, workbook_diagram" : "id, question_text, options").in("id", links.map((link) => link.question_id));
+    const questionIds = links.map((link) => link.question_id);
+    const { data: questions, error: questionError } = subject === "maths"
+      ? await supabase.from("questions").select("id, question_text, options, workbook_diagram").in("id", questionIds)
+      : await supabase.from("questions").select("id, question_text, options").in("id", questionIds);
     if (questionError || !questions?.length) setPracticeMessage("未能讀取題目內容。");
     else {
       const questionMap = new Map(questions.map((item) => [item.id, localiseQuestion(item as PracticeQuestion)]));
