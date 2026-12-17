@@ -1,5 +1,4 @@
 "use client";
-import AdminPaperGenerator from "./admin-paper-generator";
 import AdminPracticeHistory from "./admin-practice-history";
 import StudentLearningProgress from "./student-learning-progress";
 import { QuestionTopicCard } from "./question-topic-card";
@@ -138,7 +137,7 @@ type StudentHomeStats = {
   lastUnitTitle: string | null;
   subjectCompleted: Record<string, number>;
 };
-type AppView = "generalStudies" | "paperGenerator" | "progress" | "subjects" | "chinese" | "english" | "maths" | "humanities" | "science" | "practice" | "complete" | "admin" | "students" | "studentDetail" | "studentErrors" | "quality" | "feedback" | "adminFeedback" | "privacy";
+type AppView = "generalStudies" | "progress" | "subjects" | "chinese" | "english" | "maths" | "humanities" | "science" | "practice" | "complete" | "admin" | "students" | "studentDetail" | "studentErrors" | "quality" | "feedback" | "adminFeedback" | "privacy";
 type AuthMode = "login" | "register";
 
 // These are browser-safe Supabase connection values. Database security remains
@@ -1750,7 +1749,6 @@ export default function Home() {
     </main>;
   }
 
-  if (view === "paperGenerator" && profile?.role === "admin" && profile.login_allowed) return <AdminPaperGenerator supabase={supabase} onBack={openAdminDashboard} onSignOut={signOut} />;
 
   if (view === "admin" && profile?.role === "admin") {
     const completed = adminAttempts.filter((attempt) => attempt.status === "completed");
@@ -1776,7 +1774,7 @@ export default function Home() {
       <header className="topbar"><div className="brand"><div className="brand-mark small">S+</div><div><strong>SENPlus+</strong><span>管理員學習成績儀表板</span></div></div><div className="account"><span>{profile.display_name || session.user.email}</span><button onClick={signOut}><LogOut size={17} />登出</button></div></header>
       <section className="dashboard-wrap admin-wrap">
         <button className="back-button" onClick={() => setView("subjects")}><ArrowLeft size={18} />返回學習平台</button>
-        <div className="admin-heading"><div className="admin-heading-copy"><div><p className="eyebrow">學習分析</p><h1>成績總覽</h1><p>輕鬆掌握學生的學習進度與需要協助的地方。</p></div><div className="admin-twinko-scene" aria-hidden="true"><img src="/twinko-reading.png" alt="" width={720} height={622} /><span>今天也一起看看大家的進度吧！</span></div></div><div className="admin-heading-actions"><button className="student-management-button" onClick={() => setView("paperGenerator")}><Pencil size={17} />試卷生成器（測試）</button><button className="student-management-button" onClick={openStudentManagement}><UserCog size={17} />學生帳戶</button><button className="student-management-button" onClick={openQuestionQualityAudit}><ShieldCheck size={17} />題庫檢查</button><button className="student-management-button" onClick={openAdminFeedback}><MessageSquareText size={17} />問題回報</button><button onClick={openAdminDashboard} disabled={adminLoading}>{adminLoading ? "更新中…" : "更新資料"}</button></div></div>
+        <div className="admin-heading"><div className="admin-heading-copy"><div><p className="eyebrow">學習分析</p><h1>成績總覽</h1><p>輕鬆掌握學生的學習進度與需要協助的地方。</p></div><div className="admin-twinko-scene" aria-hidden="true"><img src="/twinko-reading.png" alt="" width={720} height={622} /><span>今天也一起看看大家的進度吧！</span></div></div><div className="admin-heading-actions"><button className="student-management-button" onClick={openStudentManagement}><UserCog size={17} />學生帳戶</button><button className="student-management-button" onClick={openQuestionQualityAudit}><ShieldCheck size={17} />題庫檢查</button><button className="student-management-button" onClick={openAdminFeedback}><MessageSquareText size={17} />問題回報</button><button onClick={openAdminDashboard} disabled={adminLoading}>{adminLoading ? "更新中…" : "更新資料"}</button></div></div>
         {adminMessage && <div className="unit-status error-message">{adminMessage}</div>}
         {adminLoading && !adminAttempts.length ? <div className="unit-status">正在整理學習紀錄…</div> : <>
           <p className="unit-status">本頁統計及學生、單元分析以最近最多 300 次練習計算；下方「練習紀錄」可繼續載入較早紀錄。</p>
